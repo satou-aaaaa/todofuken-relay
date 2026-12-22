@@ -396,6 +396,19 @@ try {
     await pz.click('.cal button[data-k="2026-11-13"]');
     check("開いたまま日付が進んで過去7日から外れた日は、あとから始めない", !(await pz.evaluate(() => window.__td.mode())).startsWith("a"));
     await pz.close(); }
+  { // 12-25 の日から、今日の3問・上級は出発と目的を半分入れかえる（目的の県の偏りをならす）。それより前の日の問題は変えない
+    const pf = await pageAt("2026-11-20", 390, base());
+    const out = await pf.evaluate((V) => { const g = window.__td, ds = []; for (let i = 0; i < 800; i++) ds.push(new Date(Date.parse("2026-11-01") + i * 864e5).toISOString().slice(0, 10));
+      const past = [], goal = {}; let badFlip = 0, flips = 0, n = 0, hasF = 0;
+      for (const k of ds) { const items = [...g.dailyList(k), ...g.hardList(k)]; for (const it of items) { const p = g.probOf(it); if (k < V) { past.push(JSON.stringify(g.T.make(it.seed, [...g.T.LV, g.T.HARD][it.lv]))); if (JSON.stringify(p) !== past[past.length - 1] || it.f) badFlip++; } else { hasF += it.f === 1 ? 1 : 0; n++; const q = g.T.make(it.seed, [...g.T.LV, g.T.HARD][it.lv]); if (p.s === q.g && p.g === q.s) flips++; else if (JSON.stringify(p) !== JSON.stringify(q)) badFlip++; if (it.lv < 3) goal[p.g] = (goal[p.g] || 0) + 1;
+        const r = g.T.bfs(p.s, p.closed); if (r.d[p.g] !== p.d || r.w[p.g] !== p.ways) badFlip++; } } }
+      return { past: past.join("\n"), goal, badFlip, flips, n, hasF }; }, T.V3DAY);
+    const { createHash } = await import("node:crypto"), sha = createHash("sha1").update(out.past.split("\n").map((x) => x).join("")).digest("hex");
+    const gv = Object.values(out.goal), ratio = Math.max(...gv) / Math.min(...gv);
+    check("12-25 より前の日の今日の3問・上級は、前のまま変わらない（日付・ひとつも入れかえない）", out.badFlip === 0 && sha === "2f57ea007194e5adf921a1cc8bd4ad13bb9f9f7f", sha);
+    check("12-25 から：全部の問題に印（f）が付き、半分ほどは出発と目的が入れかわり、最短の数・道の数は同じ", out.hasF === out.n && out.flips / out.n > 0.4 && out.flips / out.n < 0.6, `${out.flips}/${out.n}`);
+    check("12-25 から：今日の3問の目的の県は46県すべてに出て、多い県と少ない県の差が3倍以内", gv.length === 46 && ratio <= 3, `${gv.length}県・${ratio.toFixed(1)}倍`);
+    await pf.close(); }
   { // とことん：問題が次々に出る・近場→遠出→通行止め・ヒントは何も減らさない・降りるまで終わらない・降りると自己ベスト（2026-11-05「一日で遊べる量が少なすぎる」・2026-11-06「好きなだけ遊んでほしい」satou さん）
     const pe = await pageAt("2026-11-20", 390, base());
     check("とことんの並び（300回）：近場3→遠出7→通行止め50、1回の中で同じ問題（出発・目的・通行止め）を出さない・問題が作れる", await pe.evaluate(() => { const g = window.__td; for (let n = 0; n < 300; n++) { const L = g.endlessList(); if (L.length !== 60) return false; if (!L.every((x, i) => x.lv === (i < 3 ? 0 : i < 10 ? 1 : 2))) return false; const ps = L.map(g.probOf); if (!ps.every(Boolean) || new Set(ps.map(g.keyOf)).size !== 60) return false; } return true; }));
