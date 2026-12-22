@@ -1457,12 +1457,13 @@ const todayKey = () => jstNow().toISOString().slice(0, 10);
 const dayNo = (k) => Core.dayNo(k, EPOCH);
 const lvOf = (lv) => (lv === 3 ? T.HARD : T.LV[lv]);
 // 今日の3問：近場・遠出・通行止め。上級：地図なしの2問（ヒントなし）
-const dailyList = (k) => T.LV.map((L, i) => ({ seed: T.seedOf(k + ":d:" + i), lv: i }));
-const hardList = (k) => [0, 1].map((i) => ({ seed: T.seedOf(k + ":h:" + i), lv: 3 }));
+const flipOf = (k) => (k >= T.V3DAY ? { f: 1 } : {}); // 12-25 の日から、出発と目的を半分入れかえる（目的の県の偏りをならす）。前の日の問題は変えない
+const dailyList = (k) => T.LV.map((L, i) => ({ seed: T.seedOf(k + ":d:" + i), lv: i, ...flipOf(k) }));
+const hardList = (k) => [0, 1].map((i) => ({ seed: T.seedOf(k + ":h:" + i), lv: 3, ...flipOf(k) }));
 const cache = new Map();
 // 問題は種（seed）か、出せる問題の一覧の名前（k。freshItem が乱数で見つけられなかったとき）から作る。どちらでもない・作れない問題は null
 const pools = {}, poolOf = (lv) => pools[lv] || (pools[lv] = new Map(T.all(lvOf(lv)).map((e) => [e[0] + "-" + e[1] + "-" + e[2].join(","), e])));
-const probOf = (it) => { if (!it || !Number.isInteger(it.lv) || it.lv < 0 || it.lv > 3) return null; const k = (typeof it.k === "string" ? "k" + it.k : it.seed) + ":" + it.lv; if (!cache.has(k)) { const e = typeof it.k === "string" ? poolOf(it.lv).get(it.k) : null; cache.set(k, e ? T.build(e[0], e[1], e[2], lvOf(it.lv)) : Number.isFinite(it.seed) ? T.make(it.seed, lvOf(it.lv)) : null); } return cache.get(k); };
+const probOf = (it) => { if (!it || !Number.isInteger(it.lv) || it.lv < 0 || it.lv > 3) return null; const k = (typeof it.k === "string" ? "k" + it.k : it.seed) + ":" + it.lv + (it.f ? "f" : ""); if (!cache.has(k)) { const e = typeof it.k === "string" ? poolOf(it.lv).get(it.k) : null; cache.set(k, e ? T.build(e[0], e[1], e[2], lvOf(it.lv)) : Number.isFinite(it.seed) ? T.make(it.seed, lvOf(it.lv), it.f === 1) : null); } return cache.get(k); };
 // ★：最短で着けば3、2県まで遠回りで2、それより多いと1。ヒント1回ごとに1つ減る（最低1）
 const starsOf = (r) => Math.max(1, (r.m === r.d ? 3 : r.m - r.d <= 2 ? 2 : 1) - (r.h || 0));
 const starStr = (s) => `<span class="stars" role="img" aria-label="星${s}つ">${"★".repeat(s)}<span class="off">${"☆".repeat(3 - s)}</span></span>`;

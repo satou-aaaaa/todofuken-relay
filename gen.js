@@ -20,7 +20,9 @@
   }
   // 最短の道を1本（a から b へ。となりの番号の小さい順にたどる）
   function path(a, b, closed = []) { const { d } = bfs(b, closed); if (d[a] < 0) return null; const p = [a]; let c = a; while (c !== b) { c = N[c].filter((x) => !closed.includes(x) && d[x] === d[c] - 1)[0]; p.push(c); } return p; }
-  function make(seed, L) {
+  // flip：目的の県の偏りをならすため、出発と目的を入れかえる（半分の問題。最短の数・道の数・通行止めは行きも帰りも同じ）。2026-12-25 の日からの今日の3問・上級だけに付ける（前の日の問題は変えない）
+  const V3DAY = "2026-12-25";
+  function make(seed, L, flip) {
     const R = rng(seed);
     for (let t = 0; t < 2000; t++) {
       const s = Math.floor(R() * n), base = bfs(s), cand = [];
@@ -35,7 +37,7 @@
         closed = [c];
       }
       const r = bfs(s, closed);
-      return { s, g, closed, d: r.d[g], ways: r.w[g], lv: L.name };
+      return flip && (seedOf(seed + "f") & 1) ? { s: g, g: s, closed, d: r.d[g], ways: r.w[g], lv: L.name } : { s, g, closed, d: r.d[g], ways: r.w[g], lv: L.name };
     }
     return null;
   }
@@ -51,6 +53,6 @@
   }
   // 出発・目的・通行止めから make と同じ形の問題を作る
   function build(s, g, closed, L) { const r = bfs(s, closed); return r.d[g] < 0 ? null : { s, g, closed, d: r.d[g], ways: r.w[g], lv: L.name }; }
-  const B = { rng, seedOf, LV, HARD, M, bfs, path, make, all, build, name: (i) => M.P[i][0], short: (i) => M.P[i][0].replace(/(都|府|県)$/, "") };
+  const B = { rng, seedOf, V3DAY, LV, HARD, M, bfs, path, make, all, build, name: (i) => M.P[i][0], short: (i) => M.P[i][0].replace(/(都|府|県)$/, "") };
   if (typeof module !== "undefined") module.exports = B; else root.TDR = B;
 })(this);
